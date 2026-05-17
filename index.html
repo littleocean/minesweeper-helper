@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>会讲解的扫雷</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f7f6ee;
+      --panel: #ffffff;
+      --ink: #25313a;
+      --muted: #677176;
+      --line: #dce2d6;
+      --tile: #e5f2e4;
+      --tile-hover: #d7ecd8;
+      --open: #fffdf4;
+      --primary: #3d86a0;
+      --primary-dark: #2f6c82;
+      --safe: #38a875;
+      --mine: #e5485b;
+      --reason: #c98219;
+      --sunny: #f5d66d;
+      --mint: #d9f1df;
+      --sky: #dbeef6;
+      --shadow: 0 14px 34px rgba(66, 91, 78, 0.13);
+      --radius: 8px;
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(45deg, transparent 0 47%, rgba(194, 137, 37, 0.08) 47% 53%, transparent 53% 100%) 22px 18px / 84px 84px,
+        linear-gradient(-45deg, transparent 0 47%, rgba(61, 134, 160, 0.08) 47% 53%, transparent 53% 100%) 64px 48px / 96px 96px,
+        linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(247, 246, 238, 0.98)),
+        repeating-linear-gradient(135deg, rgba(61, 134, 160, 0.045) 0 2px, transparent 2px 18px);
+      color: var(--ink);
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      min-height: 38px;
+      border-radius: 7px;
+      padding: 0 12px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      border-color: #aeb9cf;
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: white;
+    }
+
+    button.primary:hover {
+      background: var(--primary-dark);
+      border-color: var(--primary-dark);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.52;
+      transform: none;
+    }
+
+    .app {
+      position: relative;
+      width: min(1180px, calc(100vw - 28px));
+      margin: 0 auto;
+      padding: 22px 0 30px;
+    }
+
+    .app::before,
+    .app::after {
+      content: "+ +";
+      position: fixed;
+      z-index: -1;
+      color: rgba(61, 134, 160, 0.22);
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: 10px;
+      transform: rotate(-14deg);
+      pointer-events: none;
+    }
+
+    .app::before {
+      left: 28px;
+      top: 120px;
+    }
+
+    .app::after {
+      right: 28px;
+      bottom: 70px;
+      color: rgba(201, 130, 25, 0.2);
+      transform: rotate(12deg);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(26px, 4vw, 44px);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .tagline {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(92px, 1fr));
+      gap: 8px;
+      width: min(360px, 100%);
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: var(--radius);
+      padding: 9px 10px;
+      min-height: 58px;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .stat strong {
+      font-size: 22px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 370px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .play-area,
+    .side {
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(220, 226, 214, 0.95);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .play-area {
+      overflow: hidden;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 10px;
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+      background:
+        linear-gradient(90deg, rgba(245, 214, 109, 0.18) 0 12px, transparent 12px 30px) 0 0 / 30px 30px,
+        linear-gradient(180deg, #fff, #fbfaf2);
+    }
+
+    .field {
+      display: grid;
+      gap: 5px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .field select,
+    .field input {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: white;
+      color: var(--ink);
+      height: 38px;
+      padding: 0 10px;
+      min-width: 88px;
+    }
+
+    .custom {
+      display: none;
+      gap: 8px;
+      align-items: end;
+    }
+
+    .custom.show {
+      display: contents;
+    }
+
+    .board-wrap {
+      overflow: auto;
+      padding: 16px;
+      background:
+        linear-gradient(180deg, #fbfaf2, #eef7f0);
+    }
+
+    .board {
+      display: grid;
+      gap: 3px;
+      width: max-content;
+      min-width: min-content;
+      margin: 0 auto;
+      padding: 8px;
+      border: 1px solid #cad8c7;
+      border-radius: var(--radius);
+      background:
+        linear-gradient(45deg, rgba(255, 255, 255, 0.16) 25%, transparent 25% 75%, rgba(255, 255, 255, 0.16) 75%) 0 0 / 18px 18px,
+        #bdd5be;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 7px;
+      background: linear-gradient(180deg, var(--tile), #cfe7d0);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: calc(var(--cell-size) * 0.5);
+      line-height: 1;
+      padding: 0;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.78), 0 2px 0 rgba(91, 126, 94, 0.24);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .cell:hover {
+      background: var(--tile-hover);
+    }
+
+    .cell.open {
+      background: var(--open);
+      box-shadow: inset 0 0 0 1px rgba(217, 180, 207, 0.34);
+      cursor: default;
+    }
+
+    .cell.flagged {
+      color: var(--mine);
+      background: #fff4e0;
+    }
+
+    .cell.mine {
+      color: white;
+      background: var(--mine);
+    }
+
+    .cell.wrong {
+      color: white;
+      background: #7f8796;
+    }
+
+    .cell.target-safe {
+      outline: 3px solid var(--safe);
+      outline-offset: 1px;
+      background: #dff8eb;
+    }
+
+    .cell.target-mine {
+      outline: 3px solid var(--mine);
+      outline-offset: 1px;
+      background: #fff0e2;
+    }
+
+    .cell.reason-cell {
+      outline: 3px solid var(--reason);
+      outline-offset: 1px;
+    }
+
+    .cell.related {
+      box-shadow: inset 0 0 0 3px rgba(181, 106, 18, 0.44);
+    }
+
+    .num-1 { color: #2357c6; }
+    .num-2 { color: #238047; }
+    .num-3 { color: #c73d3d; }
+    .num-4 { color: #6436b5; }
+    .num-5 { color: #a65320; }
+    .num-6 { color: #117985; }
+    .num-7 { color: #242a36; }
+    .num-8 { color: #607089; }
+
+    .side {
+      padding: 14px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .panel-title {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .status {
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fbfaf2;
+      min-height: 48px;
+      color: var(--muted);
+    }
+
+    .hint-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .hint-box {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fffdf4;
+      padding: 12px;
+      min-height: 210px;
+    }
+
+    .hint-type {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      border-radius: 999px;
+      padding: 0 10px;
+      color: white;
+      font-size: 13px;
+      font-weight: 700;
+      background: #748096;
+      margin-bottom: 10px;
+    }
+
+    .hint-type.safe {
+      background: var(--safe);
+    }
+
+    .hint-type.mine {
+      background: var(--mine);
+    }
+
+    .hint-type.guess {
+      background: #7c5cc4;
+    }
+
+    .hint-box p {
+      margin: 0 0 10px;
+      color: #2b3548;
+      line-height: 1.55;
+    }
+
+    .hint-box ol {
+      margin: 8px 0 0;
+      padding-left: 20px;
+      color: #2b3548;
+      line-height: 1.62;
+    }
+
+    .legend {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .legend-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      border: 2px solid currentColor;
+      flex: 0 0 auto;
+    }
+
+    .swatch.safe { color: var(--safe); background: #dff5e9; }
+    .swatch.mine { color: var(--mine); background: #fff0e2; }
+    .swatch.reason { color: var(--reason); background: #fff4d4; }
+
+    .flag-icon {
+      position: relative;
+      width: calc(var(--cell-size) * 0.54);
+      height: calc(var(--cell-size) * 0.6);
+      display: inline-block;
+    }
+
+    .flag-icon::before {
+      content: "";
+      position: absolute;
+      left: 28%;
+      top: 8%;
+      width: 9%;
+      height: 78%;
+      border-radius: 999px;
+      background: #7b3142;
+    }
+
+    .flag-icon::after {
+      content: "";
+      position: absolute;
+      left: 36%;
+      top: 11%;
+      width: 54%;
+      height: 38%;
+      background: linear-gradient(135deg, #ff3156, #d91f3f);
+      border-radius: 4px 6px 6px 2px;
+      clip-path: polygon(0 0, 100% 0, 82% 50%, 100% 100%, 0 100%);
+      box-shadow: 0 1px 0 rgba(123, 49, 66, 0.25);
+    }
+
+    .flag-icon span {
+      position: absolute;
+      left: 10%;
+      bottom: 4%;
+      width: 46%;
+      height: 9%;
+      border-radius: 999px;
+      background: #7b3142;
+    }
+
+    .mobile-note {
+      display: none;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    @media (max-width: 940px) {
+      .topbar,
+      .layout {
+        grid-template-columns: 1fr;
+        display: grid;
+      }
+
+      .stats {
+        width: 100%;
+      }
+
+      .side {
+        order: -1;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .app {
+        width: min(100vw - 16px, 100%);
+        padding-top: 12px;
+      }
+
+      .stats {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .stat strong {
+        font-size: 19px;
+      }
+
+      .toolbar {
+        align-items: stretch;
+      }
+
+      .toolbar > button,
+      .toolbar .field {
+        flex: 1 1 130px;
+      }
+
+      .field select,
+      .field input {
+        width: 100%;
+      }
+
+      .hint-actions {
+        grid-template-columns: 1fr;
+      }
+
+      .mobile-note {
+        display: block;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <h1>会讲解的扫雷</h1>
+        <p class="tagline">不只告诉你下一步，还把“为什么”讲清楚。</p>
+      </div>
+      <section class="stats" aria-label="游戏状态">
+        <div class="stat"><span>剩余雷数</span><strong id="mineCounter">0</strong></div>
+        <div class="stat"><span>用时</span><strong id="timer">0</strong></div>
+        <div class="stat"><span>状态</span><strong id="stateLabel">待开始</strong></div>
+      </section>
+    </header>
+
+    <div class="layout">
+      <section class="play-area" aria-label="扫雷棋盘区域">
+        <div class="toolbar">
+          <label class="field">
+            难度
+            <select id="difficulty">
+              <option value="beginner">初级 9 × 9，10 雷</option>
+              <option value="intermediate">中级 16 × 16，40 雷</option>
+              <option value="expert">高级 30 × 16，99 雷</option>
+              <option value="custom">自定义</option>
+            </select>
+          </label>
+          <span class="custom" id="customFields">
+            <label class="field">宽<input id="customCols" type="number" min="6" max="40" value="12"></label>
+            <label class="field">高<input id="customRows" type="number" min="6" max="24" value="12"></label>
+            <label class="field">雷<input id="customMines" type="number" min="1" max="300" value="20"></label>
+          </span>
+          <button class="primary" id="newGameBtn">新游戏</button>
+          <button id="hintBtn">提示</button>
+          <button id="applyHintBtn" disabled>执行提示</button>
+        </div>
+        <div class="board-wrap">
+          <div class="board" id="board" aria-label="扫雷棋盘"></div>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section>
+          <h2 class="panel-title">推理过程</h2>
+          <div class="status" id="message">先翻开一个格子，第一次点击不会踩雷。</div>
+        </section>
+
+        <section class="hint-box" id="hintBox">
+          <span class="hint-type" id="hintType">等待提示</span>
+          <p id="hintSummary">点击“提示”后，我会寻找一个能用规则确定的安全格或雷格。</p>
+          <ol id="hintSteps"></ol>
+        </section>
+
+        <section class="hint-actions">
+          <button id="clearHintBtn">清除高亮</button>
+          <button id="autoPlayBtn">连续执行安全提示</button>
+        </section>
+
+        <section class="legend" aria-label="高亮说明">
+          <div class="legend-row"><span class="swatch safe"></span>绿色：可以安全翻开的目标格。</div>
+          <div class="legend-row"><span class="swatch mine"></span>红色：可以确定是雷，应该插旗。</div>
+          <div class="legend-row"><span class="swatch reason"></span>橙色：参与本次推理的数字格。</div>
+          <div class="mobile-note">手机上点格子翻开，长按或先点提示后执行可辅助插旗。</div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const LEVELS = {
+      beginner: { rows: 9, cols: 9, mines: 10, cell: 38 },
+      intermediate: { rows: 16, cols: 16, mines: 40, cell: 32 },
+      expert: { rows: 16, cols: 30, mines: 99, cell: 28 }
+    };
+
+    const state = {
+      rows: 9,
+      cols: 9,
+      mines: 10,
+      board: [],
+      started: false,
+      ended: false,
+      firstClick: true,
+      opened: 0,
+      flags: 0,
+      seconds: 0,
+      timerId: null,
+      currentHint: null,
+      autoPlaying: false
+    };
+
+    const els = {
+      board: document.getElementById("board"),
+      difficulty: document.getElementById("difficulty"),
+      customFields: document.getElementById("customFields"),
+      customRows: document.getElementById("customRows"),
+      customCols: document.getElementById("customCols"),
+      customMines: document.getElementById("customMines"),
+      newGameBtn: document.getElementById("newGameBtn"),
+      hintBtn: document.getElementById("hintBtn"),
+      applyHintBtn: document.getElementById("applyHintBtn"),
+      clearHintBtn: document.getElementById("clearHintBtn"),
+      autoPlayBtn: document.getElementById("autoPlayBtn"),
+      mineCounter: document.getElementById("mineCounter"),
+      timer: document.getElementById("timer"),
+      stateLabel: document.getElementById("stateLabel"),
+      message: document.getElementById("message"),
+      hintType: document.getElementById("hintType"),
+      hintSummary: document.getElementById("hintSummary"),
+      hintSteps: document.getElementById("hintSteps")
+    };
+
+    function newGame() {
+      const config = readConfig();
+      Object.assign(state, {
+        rows: config.rows,
+        cols: config.cols,
+        mines: config.mines,
+        board: [],
+        started: false,
+        ended: false,
+        firstClick: true,
+        opened: 0,
+        flags: 0,
+        seconds: 0,
+        currentHint: null,
+        autoPlaying: false
+      });
+      stopTimer();
+      buildEmptyBoard();
+      renderBoard(config.cell);
+      updateStats();
+      setMessage("先翻开一个格子，第一次点击不会踩雷。");
+      setHint(null);
+    }
+
+    function readConfig() {
+      const value = els.difficulty.value;
+      if (value !== "custom") return { ...LEVELS[value] };
+
+      const rows = clamp(Number(els.customRows.value) || 12, 6, 24);
+      const cols = clamp(Number(els.customCols.value) || 12, 6, 40);
+      const maxMines = Math.max(1, rows * cols - 9);
+      const mines = clamp(Number(els.customMines.value) || 20, 1, maxMines);
+      els.customRows.value = rows;
+      els.customCols.value = cols;
+      els.customMines.value = mines;
+      return { rows, cols, mines, cell: cols > 24 ? 28 : 34 };
+    }
+
+    function buildEmptyBoard() {
+      state.board = Array.from({ length: state.rows }, (_, row) =>
+        Array.from({ length: state.cols }, (_, col) => ({
+          row,
+          col,
+          mine: false,
+          open: false,
+          flagged: false,
+          adjacent: 0,
+          el: null
+        }))
+      );
+    }
+
+    function renderBoard(cellSize) {
+      els.board.innerHTML = "";
+      els.board.style.gridTemplateColumns = `repeat(${state.cols}, var(--cell-size))`;
+      els.board.style.setProperty("--cell-size", `${cellSize}px`);
+
+      forEachCell(cell => {
+        const button = document.createElement("button");
+        button.className = "cell";
+        button.type = "button";
+        button.dataset.row = cell.row;
+        button.dataset.col = cell.col;
+        button.setAttribute("aria-label", `第 ${cell.row + 1} 行第 ${cell.col + 1} 列`);
+        button.addEventListener("click", () => openCell(cell.row, cell.col));
+        button.addEventListener("contextmenu", event => {
+          event.preventDefault();
+          toggleFlag(cell.row, cell.col);
+        });
+        button.addEventListener("pointerdown", event => {
+          if (event.pointerType === "touch") startLongPress(cell, event);
+        });
+        cell.el = button;
+        els.board.appendChild(button);
+      });
+      refreshCells();
+    }
+
+    let longPressTimer = null;
+
+    function startLongPress(cell, event) {
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => {
+        event.preventDefault();
+        toggleFlag(cell.row, cell.col);
+      }, 520);
+    }
+
+    document.addEventListener("pointerup", () => clearTimeout(longPressTimer));
+    document.addEventListener("pointercancel", () => clearTimeout(longPressTimer));
+
+    function placeMines(safeRow, safeCol) {
+      const protectedCells = new Set(neighborsOf(safeRow, safeCol, true).map(keyOf));
+      const candidates = [];
+      forEachCell(cell => {
+        if (!protectedCells.has(keyOf(cell))) candidates.push(cell);
+      });
+
+      if (candidates.length < state.mines) {
+        forEachCell(cell => {
+          if (cell.row !== safeRow || cell.col !== safeCol) candidates.push(cell);
+        });
+      }
+
+      shuffle(candidates);
+      candidates.slice(0, state.mines).forEach(cell => {
+        cell.mine = true;
+      });
+
+      forEachCell(cell => {
+        cell.adjacent = neighborsOf(cell.row, cell.col).filter(n => n.mine).length;
+      });
+    }
+
+    function openCell(row, col) {
+      if (state.ended) return;
+      const cell = getCell(row, col);
+      if (!cell || cell.open || cell.flagged) return;
+
+      clearHint();
+      if (state.firstClick) {
+        placeMines(row, col);
+        state.firstClick = false;
+        startTimer();
+        state.started = true;
+      }
+
+      if (cell.mine) {
+        cell.open = true;
+        revealMines(false);
+        endGame(false);
+        return;
+      }
+
+      floodOpen(cell);
+      refreshCells();
+      updateStats();
+      checkWin();
+    }
+
+    function toggleFlag(row, col) {
+      if (state.ended || state.firstClick) return;
+      const cell = getCell(row, col);
+      if (!cell || cell.open) return;
+
+      clearHint();
+      cell.flagged = !cell.flagged;
+      state.flags += cell.flagged ? 1 : -1;
+      refreshCells();
+      updateStats();
+      checkWin();
+    }
+
+    function floodOpen(start) {
+      const queue = [start];
+      const seen = new Set();
+
+      while (queue.length) {
+        const cell = queue.shift();
+        if (!cell || seen.has(keyOf(cell)) || cell.flagged || cell.open) continue;
+        seen.add(keyOf(cell));
+        cell.open = true;
+        state.opened += 1;
+
+        if (cell.adjacent === 0) {
+          neighborsOf(cell.row, cell.col).forEach(next => {
+            if (!next.open && !next.flagged && !next.mine) queue.push(next);
+          });
+        }
+      }
+    }
+
+    function revealMines(won) {
+      forEachCell(cell => {
+        if (cell.mine) cell.open = true;
+        if (won && cell.mine && !cell.flagged) {
+          cell.flagged = true;
+          state.flags += 1;
+        }
+      });
+      refreshCells();
+    }
+
+    function checkWin() {
+      if (state.ended) return;
+      if (state.opened === state.rows * state.cols - state.mines) {
+        revealMines(true);
+        endGame(true);
+      }
+    }
+
+    function endGame(won) {
+      state.ended = true;
+      state.autoPlaying = false;
+      stopTimer();
+      updateStats();
+      els.stateLabel.textContent = won ? "胜利" : "失败";
+      setMessage(won ? "全部安全格都翻开了，漂亮收工。" : "踩到雷了。可以开一局新的，再让提示带你练推理。");
+      els.applyHintBtn.disabled = true;
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.timerId = setInterval(() => {
+        state.seconds += 1;
+        updateStats();
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.timerId) clearInterval(state.timerId);
+      state.timerId = null;
+    }
+
+    function updateStats() {
+      els.mineCounter.textContent = Math.max(0, state.mines - state.flags);
+      els.timer.textContent = state.seconds;
+      if (!state.ended) els.stateLabel.textContent = state.started ? "进行中" : "待开始";
+    }
+
+    function refreshCells() {
+      forEachCell(cell => {
+        const el = cell.el;
+        el.className = "cell";
+        el.textContent = "";
+        el.disabled = state.ended && !cell.open;
+        el.setAttribute("aria-label", `第 ${cell.row + 1} 行第 ${cell.col + 1} 列`);
+        el.removeAttribute("aria-pressed");
+
+        if (cell.open) {
+          el.classList.add("open");
+          if (cell.mine) {
+            el.classList.add("mine");
+            el.textContent = "雷";
+          } else if (cell.adjacent > 0) {
+            el.classList.add(`num-${cell.adjacent}`);
+            el.textContent = cell.adjacent;
+          }
+        } else if (cell.flagged) {
+          el.classList.add("flagged");
+          el.innerHTML = '<span class="flag-icon" aria-hidden="true"><span></span></span>';
+          el.setAttribute("aria-label", `第 ${cell.row + 1} 行第 ${cell.col + 1} 列，已插红旗`);
+          el.setAttribute("aria-pressed", "true");
+        }
+      });
+    }
+
+    function requestHint() {
+      if (state.ended) return;
+      if (state.firstClick) {
+        setHint({
+          type: "safe",
+          action: "open",
+          targets: [getCell(Math.floor(state.rows / 2), Math.floor(state.cols / 2))],
+          reasons: [],
+          related: [],
+          summary: "第一步可以随便翻开一个格子，这一版会保证第一次点击不踩雷。",
+          steps: [
+            "游戏还没有布雷，雷会在第一次点击后生成。",
+            "系统会避开你第一次点击的位置，所以这个格子安全。",
+            "建议先从中间附近开始，展开空间通常更大。"
+          ]
+        });
+        return;
+      }
+
+      const hint = findCertainHint() || findProbabilityHint();
+      setHint(hint);
+    }
+
+    function findCertainHint() {
+      const simple = findSimpleHint();
+      if (simple) return simple;
+      return findSubsetHint();
+    }
+
+    function findSimpleHint() {
+      for (const cell of openNumberCells()) {
+        const info = analyzeNumber(cell);
+        if (info.unknown.length === 0) continue;
+
+        if (info.flags === cell.adjacent) {
+          return {
+            type: "safe",
+            action: "open",
+            targets: info.unknown,
+            reasons: [cell],
+            related: [...info.flagged, ...info.unknown],
+            summary: `可以翻开 ${formatCells(info.unknown)}。`,
+            steps: [
+              `数字 ${formatCell(cell)} 是 ${cell.adjacent}，表示它周围一共有 ${cell.adjacent} 颗雷。`,
+              `它周围已经插了 ${info.flags} 面旗，正好等于这个数字。`,
+              `所以这个数字周围剩下未打开、未插旗的格子都不是雷。`
+            ]
+          };
+        }
+
+        const missing = cell.adjacent - info.flags;
+        if (missing > 0 && missing === info.unknown.length) {
+          return {
+            type: "mine",
+            action: "flag",
+            targets: info.unknown,
+            reasons: [cell],
+            related: [...info.flagged, ...info.unknown],
+            summary: `可以给 ${formatCells(info.unknown)} 插旗。`,
+            steps: [
+              `数字 ${formatCell(cell)} 是 ${cell.adjacent}，表示它周围一共有 ${cell.adjacent} 颗雷。`,
+              `它周围已经有 ${info.flags} 面旗，还缺 ${missing} 颗雷。`,
+              `它周围未打开、未插旗的格子也正好是 ${info.unknown.length} 个，所以这些格子全部是雷。`
+            ]
+          };
+        }
+      }
+      return null;
+    }
+
+    function findSubsetHint() {
+      const constraints = openNumberCells()
+        .map(cell => {
+          const info = analyzeNumber(cell);
+          return {
+            cell,
+            unknown: uniqueCells(info.unknown),
+            need: cell.adjacent - info.flags
+          };
+        })
+        .filter(item => item.unknown.length > 0 && item.need >= 0);
+
+      for (const a of constraints) {
+        for (const b of constraints) {
+          if (a === b) continue;
+          if (!isSubset(a.unknown, b.unknown)) continue;
+
+          const diff = subtractCells(b.unknown, a.unknown);
+          const needDiff = b.need - a.need;
+          if (diff.length === 0) continue;
+
+          if (needDiff === 0) {
+            return {
+              type: "safe",
+              action: "open",
+              targets: diff,
+              reasons: [a.cell, b.cell],
+              related: [...a.unknown, ...b.unknown],
+              summary: `通过集合包含关系，${formatCells(diff)} 一定安全。`,
+              steps: [
+                `${formatCell(a.cell)} 周围未知格集合完全包含在 ${formatCell(b.cell)} 的未知格集合里。`,
+                `${formatCell(a.cell)} 还需要 ${a.need} 颗雷，${formatCell(b.cell)} 也只比它多需要 ${needDiff} 颗雷。`,
+                `多出来的格子 ${formatCells(diff)} 不需要再放雷，所以它们一定安全。`
+              ]
+            };
+          }
+
+          if (needDiff === diff.length) {
+            return {
+              type: "mine",
+              action: "flag",
+              targets: diff,
+              reasons: [a.cell, b.cell],
+              related: [...a.unknown, ...b.unknown],
+              summary: `通过集合包含关系，${formatCells(diff)} 一定是雷。`,
+              steps: [
+                `${formatCell(a.cell)} 的未知格是 ${formatCell(b.cell)} 未知格的一部分。`,
+                `${formatCell(b.cell)} 比 ${formatCell(a.cell)} 多需要 ${needDiff} 颗雷。`,
+                `多出来的格子也正好是 ${diff.length} 个，所以 ${formatCells(diff)} 全部是雷。`
+              ]
+            };
+          }
+        }
+      }
+      return null;
+    }
+
+    function findProbabilityHint() {
+      const unknown = [];
+      forEachCell(cell => {
+        if (!cell.open && !cell.flagged) unknown.push(cell);
+      });
+
+      if (unknown.length === 0) return null;
+
+      const scores = new Map(unknown.map(cell => [keyOf(cell), { cell, riskSum: 0, count: 0 }]));
+      for (const number of openNumberCells()) {
+        const info = analyzeNumber(number);
+        const missing = number.adjacent - info.flags;
+        if (info.unknown.length === 0 || missing < 0) continue;
+        const risk = missing / info.unknown.length;
+        info.unknown.forEach(cell => {
+          const score = scores.get(keyOf(cell));
+          score.riskSum += risk;
+          score.count += 1;
+        });
+      }
+
+      const remainingMines = Math.max(0, state.mines - state.flags);
+      const baseRisk = remainingMines / unknown.length;
+      const ranked = [...scores.values()].map(score => ({
+        cell: score.cell,
+        risk: score.count ? score.riskSum / score.count : baseRisk,
+        count: score.count
+      })).sort((a, b) => a.risk - b.risk || b.count - a.count);
+
+      const best = ranked[0];
+      return {
+        type: "guess",
+        action: "open",
+        targets: [best.cell],
+        reasons: [],
+        related: [best.cell],
+        summary: `目前没有能百分百确定的结论。若必须猜，${formatCell(best.cell)} 看起来风险较低。`,
+        steps: [
+          "我检查了基础规则和集合包含规则，但没有找到一定安全或一定是雷的格子。",
+          `按当前数字约束粗略估算，${formatCell(best.cell)} 的风险约为 ${Math.round(best.risk * 100)}%。`,
+          "这不是严格保证，只是一个猜测建议；如果你想练纯逻辑，可以先换一个局面。"
+        ]
+      };
+    }
+
+    function setHint(hint) {
+      state.currentHint = hint;
+      clearHighlights();
+
+      if (!hint) {
+        els.hintType.className = "hint-type";
+        els.hintType.textContent = "等待提示";
+        els.hintSummary.textContent = "点击“提示”后，我会寻找一个能用规则确定的安全格或雷格。";
+        els.hintSteps.innerHTML = "";
+        els.applyHintBtn.disabled = true;
+        return;
+      }
+
+      const typeText = {
+        safe: "安全格",
+        mine: "确定是雷",
+        guess: "需要猜测"
+      };
+      els.hintType.className = `hint-type ${hint.type}`;
+      els.hintType.textContent = typeText[hint.type];
+      els.hintSummary.textContent = hint.summary;
+      els.hintSteps.innerHTML = "";
+      hint.steps.forEach(step => {
+        const li = document.createElement("li");
+        li.textContent = step;
+        els.hintSteps.appendChild(li);
+      });
+      els.applyHintBtn.disabled = hint.type === "guess" || state.ended;
+
+      hint.targets.forEach(cell => {
+        if (!cell || !cell.el) return;
+        cell.el.classList.add(hint.type === "mine" ? "target-mine" : "target-safe");
+      });
+      hint.reasons.forEach(cell => cell.el.classList.add("reason-cell"));
+      hint.related.forEach(cell => {
+        if (!hint.targets.includes(cell) && !hint.reasons.includes(cell)) {
+          cell.el.classList.add("related");
+        }
+      });
+    }
+
+    function applyHint() {
+      const hint = state.currentHint;
+      if (!hint || hint.type === "guess" || state.ended) return;
+
+      if (hint.action === "flag") {
+        hint.targets.forEach(cell => {
+          if (!cell.open && !cell.flagged) {
+            cell.flagged = true;
+            state.flags += 1;
+          }
+        });
+        setMessage("已按提示插旗。继续点提示可以看下一步推理。");
+      } else {
+        hint.targets.forEach(cell => {
+          if (!cell.open && !cell.flagged && !cell.mine) floodOpen(cell);
+        });
+        setMessage("已按提示翻开安全格。");
+      }
+
+      state.currentHint = null;
+      clearHighlights();
+      refreshCells();
+      updateStats();
+      setHint(null);
+      checkWin();
+    }
+
+    function autoPlaySafeHints() {
+      if (state.autoPlaying || state.ended) return;
+      state.autoPlaying = true;
+      setMessage("正在连续执行能确定的安全步骤。");
+
+      let steps = 0;
+      while (!state.ended && steps < 80) {
+        const hint = findCertainHint();
+        if (!hint) break;
+        state.currentHint = hint;
+        if (hint.action === "flag") {
+          hint.targets.forEach(cell => {
+            if (!cell.open && !cell.flagged) {
+              cell.flagged = true;
+              state.flags += 1;
+            }
+          });
+        } else {
+          hint.targets.forEach(cell => {
+            if (!cell.open && !cell.flagged && !cell.mine) floodOpen(cell);
+          });
+        }
+        steps += 1;
+        checkWin();
+      }
+
+      state.autoPlaying = false;
+      refreshCells();
+      updateStats();
+      if (!state.ended) {
+        setMessage(steps ? `已连续执行 ${steps} 步确定推理。现在可以再点“提示”看下一条解释。` : "当前没有能确定执行的步骤，可能需要猜测。");
+        requestHint();
+      }
+    }
+
+    function analyzeNumber(cell) {
+      const neighbors = neighborsOf(cell.row, cell.col);
+      return {
+        flagged: neighbors.filter(n => n.flagged),
+        flags: neighbors.filter(n => n.flagged).length,
+        unknown: neighbors.filter(n => !n.open && !n.flagged)
+      };
+    }
+
+    function openNumberCells() {
+      const cells = [];
+      forEachCell(cell => {
+        if (cell.open && !cell.mine && cell.adjacent > 0) cells.push(cell);
+      });
+      return cells;
+    }
+
+    function clearHint() {
+      state.currentHint = null;
+      clearHighlights();
+      els.applyHintBtn.disabled = true;
+    }
+
+    function clearHighlights() {
+      forEachCell(cell => {
+        cell.el.classList.remove("target-safe", "target-mine", "reason-cell", "related");
+      });
+    }
+
+    function setMessage(text) {
+      els.message.textContent = text;
+    }
+
+    function getCell(row, col) {
+      if (row < 0 || row >= state.rows || col < 0 || col >= state.cols) return null;
+      return state.board[row][col];
+    }
+
+    function neighborsOf(row, col, includeSelf = false) {
+      const cells = [];
+      for (let dr = -1; dr <= 1; dr += 1) {
+        for (let dc = -1; dc <= 1; dc += 1) {
+          if (!includeSelf && dr === 0 && dc === 0) continue;
+          const cell = getCell(row + dr, col + dc);
+          if (cell) cells.push(cell);
+        }
+      }
+      return cells;
+    }
+
+    function forEachCell(callback) {
+      state.board.forEach(row => row.forEach(callback));
+    }
+
+    function keyOf(cell) {
+      return `${cell.row},${cell.col}`;
+    }
+
+    function formatCell(cell) {
+      return `第 ${cell.row + 1} 行第 ${cell.col + 1} 列`;
+    }
+
+    function formatCells(cells) {
+      if (cells.length === 1) return formatCell(cells[0]);
+      return cells.map(formatCell).join("、");
+    }
+
+    function uniqueCells(cells) {
+      const seen = new Set();
+      return cells.filter(cell => {
+        const key = keyOf(cell);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+
+    function isSubset(a, b) {
+      const bKeys = new Set(b.map(keyOf));
+      return a.every(cell => bKeys.has(keyOf(cell)));
+    }
+
+    function subtractCells(a, b) {
+      const bKeys = new Set(b.map(keyOf));
+      return a.filter(cell => !bKeys.has(keyOf(cell)));
+    }
+
+    function shuffle(items) {
+      for (let i = items.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    els.difficulty.addEventListener("change", () => {
+      els.customFields.classList.toggle("show", els.difficulty.value === "custom");
+      newGame();
+    });
+    els.newGameBtn.addEventListener("click", newGame);
+    els.hintBtn.addEventListener("click", requestHint);
+    els.applyHintBtn.addEventListener("click", applyHint);
+    els.clearHintBtn.addEventListener("click", () => {
+      clearHint();
+      setHint(null);
+    });
+    els.autoPlayBtn.addEventListener("click", autoPlaySafeHints);
+    [els.customRows, els.customCols, els.customMines].forEach(input => {
+      input.addEventListener("change", newGame);
+    });
+
+    newGame();
+  </script>
+</body>
+</html>
